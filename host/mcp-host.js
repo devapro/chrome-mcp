@@ -7,8 +7,10 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { WebSocketServer } from 'ws';
+import { NodeHtmlMarkdown } from 'node-html-markdown';
 
-const WS_PORT = 8765;
+const WS_PORT = parseInt(process.env.BROWSER_MCP_PORT || '8765', 10);
+const DISABLE_EXECUTE_SCRIPT = process.env.BROWSER_MCP_DISABLE_EXECUTE === 'true';
 
 // WebSocket server for extension communication
 class ExtensionBridge {
@@ -171,8 +173,8 @@ const tools = [
         },
         format: {
           type: 'string',
-          enum: ['text', 'html', 'singleFile'],
-          description: 'Output format: "text" for plain text, "html" for raw HTML, "singleFile" for self-contained HTML with inlined CSS/images',
+          enum: ['text', 'html', 'singleFile', 'markdown'],
+          description: 'Output format: "text" for plain text, "html" for raw HTML, "singleFile" for self-contained HTML with inlined CSS/images, "markdown" for converted markdown',
           default: 'text'
         },
         waitForDynamic: {
@@ -282,12 +284,29 @@ async function main() {
 
   // Handle list tools request
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools };
+    // Filter out execute_script if disabled
+    const availableTools = DISABLE_EXECUTE_SCRIPT
+      ? tools.filter(t => t.name !== 'browser_execute_script')
+      : tools;
+    return { tools: availableTools };
   });
 
   // Handle tool calls
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
+
+    // Block execute_script if disabled
+    if (name === 'browser_execute_script' && DISABLE_EXECUTE_SCRIPT) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: 'Error: browser_execute_script is disabled via BROWSER_MCP_DISABLE_EXECUTE environment variable'
+          }
+        ],
+        isError: true
+      };
+    }
 
     const action = toolActionMap[name];
     if (!action) {
@@ -303,6 +322,25 @@ async function main() {
     }
 
     try {
+      // Special handling for markdown format
+      if (name === 'browser_get_tab_content' && args?.format === 'markdown') {
+        // Request HTML from extension
+        const htmlArgs = { ...args, format: 'html' };
+        const result = await bridge.sendRequest(action, htmlArgs);
+
+        // Convert HTML to markdown
+        const markdown = NodeHtmlMarkdown.translate(result.content);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ ...result, content: markdown, format: 'markdown' }, null, 2)
+            }
+          ]
+        };
+      }
+
       const result = await bridge.sendRequest(action, args || {});
 
       return {
