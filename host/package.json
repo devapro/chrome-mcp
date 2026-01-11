@@ -1,0 +1,21 @@
+{
+  "name": "browser-mcp-host",
+  "version": "1.0.0",
+  "description": "MCP server for browser automation via Chrome extension",
+  "main": "mcp-host.js",
+  "type": "module",
+  "bin": {
+    "browser-mcp-host": "./mcp-host.js"
+  },
+  "scripts": {
+    "start": "node mcp-host.js",
+    "install-host": "node install.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Browser MCP",
+  "version": "1.0.0",
+  "description": "MCP server for browser automation - allows LLMs to interact with browser tabs",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "activeTab",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "externally_connectable": {
+    "ids": ["*"],
+    "matches": ["<all_urls>"]
+  }
+}
